@@ -1,0 +1,1816 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <title>Princess Nuriya — Moonlit Valentine RPG</title>
+  <style>
+    :root{
+      --gold:#f3d08a;
+      --gold2:#c79a4a;
+      --panel:rgba(18,14,18,.78);
+      --panel2:rgba(18,14,18,.60);
+      --line:rgba(243,208,138,.22);
+      --text:#f2ead9;
+      --muted:rgba(242,234,217,.72);
+      --good:rgba(124,255,192,.14);
+      --bad:rgba(255,110,110,.14);
+      --shadow:0 18px 60px rgba(0,0,0,.45);
+      --r:18px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      color:var(--text);
+      background:#07060b;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      overflow-x:hidden;
+    }
+
+    /* Sky canvas + ambience */
+    #sky{ position:fixed; inset:0; width:100%; height:100%; z-index:-3; }
+    #bgImg{
+      position:fixed; inset:0; z-index:-2;
+      background-size:cover; background-position:center;
+      opacity:.20; transition:opacity .6s ease, background-image .6s ease;
+      pointer-events:none;
+    }
+    #moonGlow{
+      position:fixed; z-index:-2; pointer-events:none;
+      right:-180px; top:-140px; width:560px; height:560px;
+      background: radial-gradient(circle at 35% 35%,
+        rgba(255,255,255,.92),
+        rgba(255,255,255,.35) 35%,
+        rgba(255,255,255,.10) 55%,
+        rgba(255,255,255,0) 76%);
+      opacity:.55;
+    }
+    #fog{
+      position:fixed; inset:-60px; z-index:-1; pointer-events:none;
+      background:
+        radial-gradient(closest-side at 20% 30%, rgba(255,255,255,.10), rgba(255,255,255,0) 60%),
+        radial-gradient(closest-side at 60% 10%, rgba(255,255,255,.08), rgba(255,255,255,0) 65%),
+        radial-gradient(closest-side at 80% 55%, rgba(255,255,255,.07), rgba(255,255,255,0) 62%),
+        radial-gradient(closest-side at 40% 80%, rgba(255,255,255,.08), rgba(255,255,255,0) 65%);
+      opacity:.55;
+      filter:blur(12px);
+      animation:fogMove 14s ease-in-out infinite alternate;
+      transition: opacity .4s ease;
+    }
+    @keyframes fogMove{
+      from{ transform:translate3d(-1.5%,-1.2%,0) scale(1.05); }
+      to{ transform:translate3d(1.5%,1.2%,0) scale(1.08); }
+    }
+
+    .wrap{ max-width:1100px; margin:18px auto; padding:12px; }
+    .frame{
+      border:1px solid var(--line);
+      border-radius:22px;
+      overflow:hidden;
+      background:linear-gradient(180deg, rgba(35,26,20,.50), rgba(18,14,18,.78));
+      box-shadow:var(--shadow);
+      backdrop-filter:blur(8px);
+    }
+
+    .topbar{
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      padding:12px 14px;
+      border-bottom:1px solid var(--line);
+      background:rgba(0,0,0,.20);
+    }
+    .brand{ display:flex; align-items:center; gap:10px; min-width:220px; }
+    .crest{
+      width:34px; height:34px; border-radius:12px;
+      display:grid; place-items:center;
+      background:rgba(243,208,138,.10);
+      border:1px solid rgba(243,208,138,.22);
+    }
+    .brand b{ font-size:14px; letter-spacing:.2px; }
+    .brand small{ display:block; font-size:12px; color:var(--muted); margin-top:2px; }
+
+    .topBtns{ display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+    .pill{
+      border:1px solid rgba(243,208,138,.22);
+      background:rgba(255,255,255,.06);
+      color:var(--text);
+      padding:8px 10px;
+      border-radius:999px;
+      cursor:pointer;
+      user-select:none;
+      font-size:12px;
+      display:flex; gap:8px; align-items:center;
+      transition:transform .08s ease, background .2s ease;
+    }
+    .pill:active{ transform:scale(.98); }
+    .pill strong{ color:var(--gold); }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap:12px;
+      padding:12px;
+    }
+    @media (max-width:920px){
+      .grid{ grid-template-columns:1fr; }
+      #moonGlow{ right:-240px; top:-200px; width:640px; height:640px; }
+    }
+
+    .card{
+      border:1px solid var(--line);
+      border-radius:var(--r);
+      background:var(--panel);
+      padding:12px;
+      box-shadow:0 12px 30px rgba(0,0,0,.18);
+    }
+    .cardHeader{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:8px; }
+    .sub{ color:var(--muted); font-size:12px; }
+
+    .mapbar{
+      display:flex; gap:10px; overflow:auto; padding-bottom:6px;
+      -webkit-overflow-scrolling:touch;
+    }
+    .node{
+      min-width:98px;
+      padding:10px;
+      border-radius:14px;
+      border:1px solid rgba(243,208,138,.18);
+      background:rgba(255,255,255,.05);
+      cursor:pointer;
+      user-select:none;
+      position:relative;
+    }
+    .node small{ display:block; margin-top:3px; font-size:11px; color:var(--muted); }
+    .node.active{
+      border-color:rgba(243,208,138,.36);
+      background:rgba(243,208,138,.10);
+      box-shadow:0 0 0 2px rgba(243,208,138,.10) inset;
+    }
+    .node.locked{ opacity:.45; cursor:not-allowed; }
+    .node::after{
+      content:""; position:absolute; right:-10px; top:50%;
+      width:10px; height:2px; background:rgba(243,208,138,.20);
+      transform:translateY(-50%);
+    }
+    .node:last-child::after{ display:none; }
+
+    h1.title{
+      margin:6px 0 2px;
+      font-family: ui-serif, Georgia, "Times New Roman", serif;
+      letter-spacing:.3px;
+      font-size: clamp(24px, 3vw, 44px);
+    }
+    .tagline{ margin:0 0 10px; color:var(--muted); }
+
+    .storyBox{
+      min-height:160px;
+      border:1px solid rgba(243,208,138,.12);
+      background:rgba(255,255,255,.04);
+      border-radius:16px;
+      padding:12px;
+    }
+    .log{
+      display:grid; gap:8px;
+      max-height:240px;
+      overflow:auto;
+      padding-right:4px;
+    }
+    .msg{
+      padding:10px;
+      border-radius:14px;
+      border:1px solid rgba(243,208,138,.12);
+      background:rgba(0,0,0,.18);
+      font-size:13px;
+      line-height:1.35;
+      white-space:pre-wrap;
+    }
+    .msg.good{ background:var(--good); border-color:rgba(124,255,192,.22); }
+    .msg.bad{ background:var(--bad); border-color:rgba(255,110,110,.22); }
+
+    .actions{ margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; }
+    .btn{
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid rgba(243,208,138,.22);
+      background:rgba(255,255,255,.06);
+      color:var(--text);
+      cursor:pointer;
+      user-select:none;
+      font-size:13px;
+      transition:transform .08s ease, background .18s ease;
+    }
+    .btn:hover{ background:rgba(255,255,255,.09); }
+    .btn:active{ transform:scale(.98); }
+    .btn.primary{ background:rgba(243,208,138,.12); border-color:rgba(243,208,138,.35); }
+    .btn.danger{ background:rgba(255,110,110,.10); border-color:rgba(255,110,110,.25); }
+    .btn:disabled{ opacity:.45; cursor:not-allowed; }
+
+    .invRow{ display:flex; flex-wrap:wrap; gap:8px; padding-top:6px; }
+    .item{
+      border:1px solid rgba(243,208,138,.18);
+      background:rgba(255,255,255,.05);
+      padding:8px 10px;
+      border-radius:14px;
+      font-size:12px;
+      cursor:pointer;
+      user-select:none;
+      display:flex; gap:8px; align-items:center;
+      transition: background .15s ease, transform .08s ease;
+    }
+    .item:hover{ background:rgba(255,255,255,.08); }
+    .item:active{ transform:scale(.98); }
+    .item.equipped{
+      border-color:rgba(124,255,192,.35);
+      background:rgba(124,255,192,.08);
+    }
+
+    .statusList{
+      font-size:13px;
+      display:grid; gap:6px;
+    }
+    .statusList div{
+      display:flex; justify-content:space-between; gap:10px;
+      border-bottom:1px dashed rgba(243,208,138,.14);
+      padding:6px 0;
+    }
+    .statusList div:last-child{ border-bottom:none; }
+    .statusList span{ color:var(--muted); }
+    .bar{
+      height:10px; border-radius:999px; overflow:hidden;
+      background:rgba(255,255,255,.06);
+      border:1px solid rgba(243,208,138,.14);
+      margin-top:6px;
+    }
+    .bar > i{
+      display:block; height:100%; width:50%;
+      background:linear-gradient(90deg, rgba(124,255,192,.85), rgba(124,255,192,.45));
+    }
+
+    /* Modals */
+    .modal{
+      position:fixed; inset:0;
+      display:grid; place-items:center;
+      background:rgba(0,0,0,.58);
+      z-index:9999;
+      padding:12px;
+    }
+    .hidden{ display:none !important; }
+    .modalBox{
+      width:min(560px, 94vw);
+      max-height:min(86vh, 780px);
+      overflow:auto;
+      background:rgba(14,12,16,.92);
+      border:1px solid rgba(243,208,138,.22);
+      border-radius:18px;
+      padding:14px;
+      box-shadow:0 26px 80px rgba(0,0,0,.55);
+    }
+    .modalTop{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+    .modalTitle{ font-weight:800; letter-spacing:.2px; display:flex; align-items:center; gap:8px; }
+    .x{
+      border:1px solid rgba(243,208,138,.18);
+      background:rgba(255,255,255,.06);
+      color:var(--text);
+      border-radius:12px;
+      padding:7px 10px;
+      cursor:pointer;
+    }
+
+    /* Dialogue */
+    .dialogText{
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(243,208,138,.12);
+      border-radius:14px;
+      padding:10px;
+      min-height:92px;
+      white-space:pre-wrap;
+      font-size:13px;
+      line-height:1.35;
+    }
+    .choices{ display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+
+    /* Shop */
+    .shopGrid{ display:grid; gap:10px; }
+    .shopItem{
+      display:flex; justify-content:space-between; gap:10px;
+      padding:10px;
+      border:1px solid rgba(243,208,138,.14);
+      background:rgba(255,255,255,.05);
+      border-radius:16px;
+      align-items:center;
+    }
+    .shopItem small{ color:var(--muted); display:block; }
+    .price{ color:var(--gold); font-weight:900; }
+
+    /* Battle */
+    .battleText{
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(243,208,138,.12);
+      border-radius:14px;
+      padding:10px;
+      min-height:70px;
+      white-space:pre-wrap;
+      font-size:13px;
+      line-height:1.35;
+    }
+    .battleStats{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px;
+      margin:10px 0;
+      font-size:13px;
+    }
+    .battleBtns{ display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+
+    /* Toast + fade */
+    #toast{
+      position:fixed; left:50%; bottom:16px;
+      transform:translateX(-50%) translateY(16px);
+      padding:10px 12px;
+      border-radius:14px;
+      background:rgba(20,16,24,.92);
+      border:1px solid rgba(243,208,138,.18);
+      opacity:0;
+      pointer-events:none;
+      z-index:10000;
+      transition:opacity .25s ease, transform .25s ease;
+      font-size:13px;
+    }
+    #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+    #fade{ position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; z-index:9998; transition:opacity .8s ease; }
+    #fade.on{ opacity:.92; pointer-events:auto; }
+
+    /* Valentine */
+    #valView{ display:none; }
+    .valCard{
+      border:1px solid rgba(243,208,138,.18);
+      background:rgba(255,255,255,.06);
+      border-radius:18px;
+      padding:12px;
+      text-align:center;
+    }
+    .valQuestion{ font-size:22px; font-weight:900; margin:8px 0 10px; }
+    .valBtns{
+      display:flex; justify-content:center; gap:12px; flex-wrap:wrap;
+      position:relative; min-height:56px;
+      margin-top:8px;
+    }
+    .valBtn{
+      padding:10px 16px;
+      border-radius:999px;
+      border:1px solid rgba(243,208,138,.22);
+      background:rgba(255,255,255,.08);
+      color:var(--text);
+      cursor:pointer;
+      user-select:none;
+      font-weight:900;
+      transition:transform .08s ease;
+    }
+    .valBtn:active{ transform:scale(.98); }
+    .valBtn.yes{ background:rgba(243,208,138,.16); border-color:rgba(243,208,138,.35); }
+    .valBtn.no{ position:absolute; left:55%; top:6px; }
+
+    .togetherImg{
+      width:100%;
+      max-width:420px;
+      margin:10px auto 0;
+      display:block;
+      border-radius:16px;
+      border:1px solid rgba(243,208,138,.20);
+      box-shadow:0 16px 60px rgba(0,0,0,.35);
+    }
+
+    /* Simple cute bunny */
+    .bunny{
+      width:86px; height:86px; margin:6px auto 0; position:relative;
+      filter:drop-shadow(0 10px 22px rgba(0,0,0,.35));
+      animation:nod 2.4s ease-in-out infinite;
+    }
+    @keyframes nod{ 0%,100%{transform:translateY(0) rotate(0)} 50%{transform:translateY(2px) rotate(-2deg)} }
+    .bunny .head{ width:78px; height:66px; background:rgba(255,255,255,.92); border:1px solid rgba(243,208,138,.18); border-radius:40px; position:absolute; left:4px; top:16px; }
+    .bunny .ear{ width:22px; height:40px; background:rgba(255,255,255,.92); border:1px solid rgba(243,208,138,.18); border-radius:18px; position:absolute; top:0; }
+    .bunny .ear.left{ left:16px; transform:rotate(-8deg); }
+    .bunny .ear.right{ right:16px; transform:rotate(8deg); }
+    .bunny .eye{ width:8px; height:8px; background:#18131a; border-radius:50%; position:absolute; top:44px; animation:blink 4s infinite; }
+    .bunny .eye.left{ left:30px; }
+    .bunny .eye.right{ right:30px; }
+    @keyframes blink{ 0%,48%,52%,100%{transform:scaleY(1)} 50%{transform:scaleY(.1)} }
+    .bunny .nose{ width:10px; height:7px; background:#ffb3c1; border-radius:999px; position:absolute; left:38px; top:52px; }
+
+  </style>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <div id="bgImg"></div>
+  <div id="moonGlow"></div>
+  <div id="fog"></div>
+  <div id="fade"></div>
+  <div id="toast">Saved</div>
+
+  <div class="wrap">
+    <div class="frame">
+
+      <div class="topbar">
+        <div class="brand">
+          <div class="crest">👑</div>
+          <div>
+            <b>Moonlit Valentine RPG</b>
+            <small>Hero: <span id="heroName">Princess Nuriya</span> · Location: <span id="locName">Prologue</span></small>
+          </div>
+        </div>
+
+        <div class="topBtns">
+          <button class="pill" id="btnFog">🌫 Fog <strong>ON</strong></button>
+          <button class="pill" id="btnMusic">🎵 Music <strong>OFF</strong></button>
+          <button class="pill" id="btnShop">🛒 Shop</button>
+          <button class="pill" id="btnSave">💾 Save</button>
+          <button class="pill" id="btnReset">↻ Restart</button>
+        </div>
+      </div>
+
+      <div class="grid" id="gameView">
+        <!-- LEFT -->
+        <div class="card">
+          <div class="cardHeader">
+            <b>Quest Map</b>
+            <span class="sub" id="hintText">Start → Town → Route → Dungeon → Dragon → Valentine</span>
+          </div>
+          <div class="mapbar" id="mapbar"></div>
+
+          <h1 class="title" id="chapterTitle">Prologue — The Moonlit Call</h1>
+          <p class="tagline" id="chapterSub">A fantasy quest that ends with one sweet question 💗</p>
+
+          <div class="storyBox">
+            <div class="log" id="log"></div>
+            <div class="actions" id="actions"></div>
+          </div>
+
+          <div style="height:10px"></div>
+
+          <div class="card" style="background:var(--panel2)">
+            <div class="cardHeader">
+              <b>Diary</b>
+              <span class="sub">(major story moments)</span>
+            </div>
+            <div class="log" id="diary"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT -->
+        <div class="card">
+          <div class="cardHeader">
+            <b>Inventory</b>
+            <span class="sub">tap items to use / equip</span>
+          </div>
+          <div class="invRow" id="inv"></div>
+
+          <div style="height:12px"></div>
+
+          <div class="card" style="background:var(--panel2)">
+            <div class="cardHeader">
+              <b>Status</b>
+              <span class="sub">HP / Coins / Party</span>
+            </div>
+
+            <div class="statusList">
+              <div><b>HP</b><span><span id="hpText">5</span>/<span id="hpMaxText">5</span></span></div>
+            </div>
+            <div class="bar"><i id="hpBar"></i></div>
+
+            <div class="statusList" style="margin-top:10px">
+              <div><b>Coins</b><span><span id="coinsText">0</span> 🪙</span></div>
+              <div><b>Reputation</b><span><span id="repText">0</span> ⭐</span></div>
+              <div><b>Mercenaries</b><span><span id="partyText">0</span> 🛡</span></div>
+              <div><b>Equipped</b><span id="eqText">—</span></div>
+              <div><b>Magic</b><span id="magicText">None</span></div>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+          <div class="card" style="background:var(--panel2)">
+            <div class="cardHeader"><b>Tip</b><span class="sub">boss is fair with prep</span></div>
+            <div class="msg">Hire 1–2 mercenaries + keep 1 potion. Beat skeletons → open dragon gate.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VALENTINE VIEW -->
+      <div class="grid" id="valView">
+        <div class="card" style="grid-column:1/-1">
+          <div class="valCard">
+            <div class="bunny" aria-hidden="true">
+              <div class="ear left"></div><div class="ear right"></div>
+              <div class="head"></div>
+              <div class="eye left"></div><div class="eye right"></div>
+              <div class="nose"></div>
+            </div>
+            <div class="valQuestion">Nuriya, will you be my Valentine? 💗</div>
+            <div class="valBtns" id="valBtns">
+              <button class="valBtn yes" id="valYes">Yes</button>
+              <button class="valBtn no" id="valNo">No</button>
+            </div>
+            <div class="sub" id="valNote" style="margin-top:8px">Tip: “No” is shy 😼</div>
+
+            <div id="valResult" class="hidden">
+              <h2 style="margin:12px 0 6px;">You said YES ✨</h2>
+              <div class="sub">Two paths became one. May our story stay brave and warm.</div>
+              <img class="togetherImg" src="together.jpg" alt="Together" onerror="this.style.display='none'">
+              <div style="margin-top:12px">
+                <button class="btn primary" id="btnBackToGame">Back</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SHOP MODAL -->
+  <div id="shopModal" class="modal hidden">
+    <div class="modalBox" id="shopBox">
+      <div class="modalTop">
+        <div class="modalTitle">🛒 Shop</div>
+        <button class="x" id="shopClose">✕</button>
+      </div>
+      <div class="sub" id="shopInfo"></div>
+      <div class="shopGrid" id="shopGrid" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <!-- DIALOGUE MODAL -->
+  <div id="dlgModal" class="modal hidden">
+    <div class="modalBox" id="dlgBox">
+      <div class="modalTop">
+        <div class="modalTitle" id="dlgTitle">Dialogue</div>
+        <button class="x" id="dlgClose">✕</button>
+      </div>
+      <div class="dialogText" id="dlgText"></div>
+      <div class="choices" id="dlgChoices"></div>
+    </div>
+  </div>
+
+  <!-- BATTLE MODAL -->
+  <div id="battleModal" class="modal hidden">
+    <div class="modalBox" id="battleBox">
+      <div class="modalTop">
+        <div class="modalTitle" id="battleTitle">⚔️ Battle</div>
+        <button class="x" id="battleClose">✕</button>
+      </div>
+
+      <div class="battleText" id="battleText"></div>
+
+      <div class="battleStats">
+        <div>
+          <b>Princess HP:</b> <span id="pHp"></span>/<span id="pMaxHp"></span>
+          <div class="bar"><i id="pHpBar"></i></div>
+        </div>
+        <div>
+          <b>Enemy HP:</b> <span id="eHp"></span>/<span id="eMaxHp"></span>
+          <div class="bar"><i id="eHpBar" style="background:linear-gradient(90deg, rgba(255,110,110,.85), rgba(255,110,110,.45))"></i></div>
+        </div>
+      </div>
+
+      <div class="battleBtns">
+        <button class="btn primary" id="btnAttack">Attack</button>
+        <button class="btn" id="btnSpell">Magic</button>
+        <button class="btn" id="btnHeal">Potion</button>
+        <button class="btn danger" id="btnRun">Run</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =========================
+   UTIL
+========================= */
+const $ = (id)=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pick=(arr)=>arr[Math.floor(Math.random()*arr.length)];
+const now=()=>{ const d=new Date(); return String(d.getHours()).padStart(2,'0')+":"+String(d.getMinutes()).padStart(2,'0'); };
+function toast(t="Saved"){
+  const el=$("toast");
+  el.textContent=t;
+  el.classList.add("show");
+  setTimeout(()=>el.classList.remove("show"), 1100);
+}
+
+/* =========================
+   AUDIO (failsafe)
+========================= */
+const audio = {
+  music: new Audio("music.mp3"),
+  love: new Audio("love.mp3"),
+  sword: new Audio("sword.mp3"),
+  magic: new Audio("magic.mp3"),
+  victory: new Audio("victory.mp3"),
+};
+audio.music.loop=true; audio.love.loop=true;
+let musicOn=false;
+
+function tryPlay(a, vol=0.3){
+  try{ a.volume=vol; a.play().catch(()=>{}); }catch(e){}
+}
+function sfx(a, vol=0.5){
+  try{ a.currentTime=0; a.volume=vol; a.play().catch(()=>{}); }catch(e){}
+}
+function stop(a){ try{ a.pause(); a.currentTime=0; }catch(e){} }
+
+/* =========================
+   SKY: moon + stars + shooting star
+========================= */
+const sky=$("sky"), ctx=sky.getContext("2d");
+let W=0,H=0,DPR=1;
+let stars=[], shoot=null, shootCooldown=0;
+let fogOn=true;
+
+function resize(){
+  DPR=Math.max(1, Math.min(2, window.devicePixelRatio||1));
+  W=sky.width=Math.floor(innerWidth*DPR);
+  H=sky.height=Math.floor(innerHeight*DPR);
+  sky.style.width=innerWidth+"px";
+  sky.style.height=innerHeight+"px";
+  stars=[];
+  const n = Math.floor((innerWidth*innerHeight)/2500);
+  const count = clamp(n, 250, 650);
+  for(let i=0;i<count;i++){
+    stars.push({
+      x:Math.random()*W,
+      y:Math.random()*H,
+      r:Math.random()*1.2+0.2,
+      a:Math.random()*0.8+0.2,
+      tw:Math.random()*0.02+0.005
+    });
+  }
+}
+addEventListener("resize", resize);
+resize();
+
+function drawMoon(){
+  const mx=W*0.84, my=H*0.20;
+  const r=Math.min(W,H)*0.085;
+  const glow=ctx.createRadialGradient(mx,my,r*0.3,mx,my,r*3.2);
+  glow.addColorStop(0,"rgba(255,245,220,.30)");
+  glow.addColorStop(1,"rgba(255,245,220,0)");
+  ctx.fillStyle=glow;
+  ctx.beginPath(); ctx.arc(mx,my,r*3.2,0,Math.PI*2); ctx.fill();
+
+  ctx.fillStyle="rgba(245,238,220,.94)";
+  ctx.beginPath(); ctx.arc(mx,my,r,0,Math.PI*2); ctx.fill();
+
+  ctx.fillStyle="rgba(0,0,0,.06)";
+  for(let i=0;i<7;i++){
+    const cx=mx+(Math.random()*1.1-0.55)*r;
+    const cy=my+(Math.random()*1.1-0.55)*r;
+    const cr=(Math.random()*0.08+0.06)*r;
+    ctx.beginPath(); ctx.arc(cx,cy,cr,0,Math.PI*2); ctx.fill();
+  }
+}
+function spawnShoot(){
+  const sx=(0.15+Math.random()*0.7)*W;
+  const sy=(0.05+Math.random()*0.35)*H;
+  shoot={ x:sx, y:sy, vx:(18+Math.random()*8)*DPR, vy:(8+Math.random()*6)*DPR, life: 22+Math.floor(Math.random()*10), max:32 };
+}
+function bgGrad(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#0b0b20");
+  g.addColorStop(1,"#03030a");
+  return g;
+}
+function tickSky(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=bgGrad();
+  ctx.fillRect(0,0,W,H);
+
+  for(const s of stars){
+    s.a += (Math.random()-0.5)*s.tw;
+    s.a = clamp(s.a, 0.15, 1);
+    ctx.globalAlpha=s.a;
+    ctx.fillStyle="rgba(255,255,255,1)";
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r*DPR,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  drawMoon();
+
+  shootCooldown--;
+  if(!shoot && shootCooldown<=0 && Math.random()<0.018){
+    spawnShoot();
+    shootCooldown=200+Math.floor(Math.random()*380);
+  }
+  if(shoot){
+    const t=shoot.life/shoot.max;
+    ctx.globalAlpha=clamp(t,0,1);
+    ctx.strokeStyle="rgba(255,255,255,.9)";
+    ctx.lineWidth=2.2*DPR;
+    ctx.beginPath();
+    ctx.moveTo(shoot.x,shoot.y);
+    ctx.lineTo(shoot.x-shoot.vx*0.6, shoot.y-shoot.vy*0.6);
+    ctx.stroke();
+    ctx.globalAlpha=1;
+    shoot.x+=shoot.vx; shoot.y+=shoot.vy; shoot.life--;
+    if(shoot.life<=0 || shoot.x>W || shoot.y>H) shoot=null;
+  }
+  requestAnimationFrame(tickSky);
+}
+tickSky();
+
+/* =========================
+   GAME STATE
+========================= */
+const LOCS = [
+  {id:"prologue", name:"Prologue", icon:"📜", bg:""},
+  {id:"town", name:"Town", icon:"🏘️", bg:"bg_town.jpg"},
+  {id:"forest", name:"Forest", icon:"🌲", bg:"bg_forest.jpg"},
+  {id:"ruins", name:"Ruins", icon:"🏛️", bg:"bg_ruins.jpg"},
+  {id:"dungeon", name:"Dungeon", icon:"🕯️", bg:"bg_dungeon.jpg"},
+  {id:"dragon", name:"Dragon", icon:"🐉", bg:"bg_dragon.jpg"},
+  {id:"epilogue", name:"Epilogue", icon:"✨", bg:""},
+];
+
+const DEFAULT = ()=>({
+  hero:"Princess Nuriya",
+  loc:"prologue",
+  hpMax: 6,
+  hp: 6,
+  coins: 14,
+  rep: 0,
+  party: 0,
+  equipped: null,
+  magicLearned: false,
+  inv:{
+    blade:false, candle:false, map:false,
+    potion:0, stew:false,
+    rune:0, spellbook:false,
+    flowers:0,
+    locket:false, // from maids easter egg
+  },
+  flags:{
+    started:false,
+    route:null,
+    routeDone:false,
+    skeletonDone:false,
+    dragonDone:false,
+    metMaids:false,
+    maidsHelped:false,
+  },
+  log:[],
+  diary:[],
+  saveV: 1
+});
+
+let S = load() || DEFAULT();
+
+/* ===== ensure HP & basics exist (fix “hp missing”) ===== */
+function normalize(){
+  S.hpMax = S.hpMax || 6;
+  if(!S.hp || S.hp<1) S.hp = S.hpMax;
+  S.inv = S.inv || {};
+  S.flags = S.flags || {};
+  S.log = Array.isArray(S.log) ? S.log : [];
+  S.diary = Array.isArray(S.diary) ? S.diary : [];
+  // guarantee blade if already started
+  if(S.flags.started && !S.inv.blade){
+    S.inv.blade=true;
+    S.equipped="blade";
+  }
+}
+normalize();
+
+/* =========================
+   SAVE / LOAD
+========================= */
+function save(silent=false){
+  try{
+    localStorage.setItem("moonlit_val_rpg_save", JSON.stringify(S));
+    if(!silent) toast("Saved ✓");
+  }catch(e){
+    if(!silent) toast("Save failed");
+  }
+}
+function load(){
+  try{
+    const raw=localStorage.getItem("moonlit_val_rpg_save");
+    if(!raw) return null;
+    const obj=JSON.parse(raw);
+    if(!obj || !obj.saveV) return null;
+    return obj;
+  }catch(e){ return null; }
+}
+function resetAll(){
+  if(!confirm("Restart the quest?")) return;
+  S = DEFAULT();
+  save(true);
+  if(musicOn){ stop(audio.love); stop(audio.music); musicOn=false; $("btnMusic").innerHTML='🎵 Music <strong>OFF</strong>'; }
+  boot(true);
+  toast("Restarted");
+}
+
+/* =========================
+   LOG / DIARY
+========================= */
+function pushLog(text, type=""){
+  S.log.push({t:now(), text, type});
+  if(S.log.length>80) S.log.shift();
+  renderLog();
+}
+function pushDiary(text){
+  S.diary.push({t:now(), text});
+  if(S.diary.length>120) S.diary.shift();
+  renderDiary();
+}
+function renderLog(){
+  const el=$("log");
+  el.innerHTML="";
+  const tail = S.log.slice(-18);
+  for(const m of tail){
+    const d=document.createElement("div");
+    d.className="msg"+(m.type?(" "+m.type):"");
+    d.textContent = m.text;
+    el.appendChild(d);
+  }
+}
+function renderDiary(){
+  const el=$("diary");
+  el.innerHTML="";
+  const tail = S.diary.slice(-14);
+  if(tail.length===0){
+    const d=document.createElement("div");
+    d.className="msg";
+    d.textContent="Your story will appear here.";
+    el.appendChild(d);
+    return;
+  }
+  for(const m of tail){
+    const d=document.createElement("div");
+    d.className="msg";
+    d.textContent = "• " + m.text;
+    el.appendChild(d);
+  }
+}
+
+/* =========================
+   UI RENDER
+========================= */
+function setBg(){
+  const L = LOCS.find(x=>x.id===S.loc);
+  const file=L?.bg || "";
+  if(file){
+    $("bgImg").style.backgroundImage = `url('${file}')`;
+    $("bgImg").style.opacity = ".22";
+  }else{
+    $("bgImg").style.backgroundImage = "";
+    $("bgImg").style.opacity = "0";
+  }
+}
+function renderMap(){
+  const el=$("mapbar");
+  el.innerHTML="";
+  for(const L of LOCS){
+    const locked = !isUnlocked(L.id);
+    const n=document.createElement("div");
+    n.className="node" + (locked?" locked":"") + (S.loc===L.id?" active":"");
+    n.innerHTML = `<b>${L.icon} ${L.name}</b><small>${nodeSub(L.id)}</small>`;
+    n.onclick = ()=>{
+      if(locked){ pushLog("That place is locked for now.","bad"); return; }
+      go(L.id);
+    };
+    el.appendChild(n);
+  }
+}
+function nodeSub(id){
+  if(id==="prologue") return S.flags.started ? "done" : "start";
+  if(id==="town") return "shop / talk";
+  if(id==="forest") return S.flags.route==="forest" ? (S.flags.routeDone?"done":"route") : "route";
+  if(id==="ruins") return S.flags.route==="ruins" ? (S.flags.routeDone?"done":"route") : "route";
+  if(id==="dungeon") return S.flags.skeletonDone ? "done" : "need candle";
+  if(id==="dragon") return S.flags.dragonDone ? "done" : "final";
+  if(id==="epilogue") return "♥";
+  return "";
+}
+function renderStatus(){
+  $("heroName").textContent=S.hero;
+  $("locName").textContent=(LOCS.find(x=>x.id===S.loc)?.name || S.loc);
+
+  $("hpText").textContent=S.hp;
+  $("hpMaxText").textContent=S.hpMax;
+  $("hpBar").style.width = (S.hp/S.hpMax*100)+"%";
+
+  $("coinsText").textContent=S.coins;
+  $("repText").textContent=S.rep;
+  $("partyText").textContent=S.party;
+
+  $("eqText").textContent = S.equipped==="blade" ? "Blade" : "—";
+  $("magicText").textContent = S.magicLearned ? "Runes" : "None";
+
+  const hint =
+    S.loc==="prologue" ? "Start adventure → get Blade." :
+    S.loc==="town" ? "Pick a route. Buy Candle before dungeon." :
+    (S.loc==="forest"||S.loc==="ruins") ? "Explore + collect a few flowers. Finish route." :
+    S.loc==="dungeon" ? "Fight skeletons. Then dragon gate opens." :
+    S.loc==="dragon" ? "Final fight. Use merc block + potion." :
+    "Open the Valentine card.";
+  $("hintText").textContent=hint;
+}
+function renderInv(){
+  const el=$("inv");
+  el.innerHTML="";
+  const items=[];
+  if(S.inv.blade) items.push({k:"blade", t:"🗡️ Blade", s:"equip"});
+  if(S.inv.candle) items.push({k:"candle", t:"🕯️ Candle", s:"key"});
+  if(S.inv.map) items.push({k:"map", t:"🗺️ Map", s:"info"});
+  if(S.inv.potion>0) items.push({k:"potion", t:`🧪 Potion x${S.inv.potion}`, s:"heal"});
+  if(S.inv.stew) items.push({k:"stew", t:"🍲 Stew", s:"heal"});
+  if(S.inv.spellbook) items.push({k:"spellbook", t:"📖 Spellbook", s:"learn"});
+  if(S.inv.rune>0) items.push({k:"rune", t:`ᚠ Runes x${S.inv.rune}`, s:"magic"});
+  if(S.inv.flowers>0) items.push({k:"flowers", t:`🌸 Flowers x${S.inv.flowers}`, s:"trade"});
+  if(S.inv.locket) items.push({k:"locket", t:"🩶 Locket", s:"story"});
+
+  if(items.length===0){
+    const d=document.createElement("div");
+    d.className="msg";
+    d.textContent="No items yet.";
+    el.appendChild(d);
+    return;
+  }
+
+  for(const it of items){
+    const b=document.createElement("div");
+    b.className="item" + (S.equipped===it.k ? " equipped":"");
+    b.innerHTML = `<b>${it.t}</b><span class="sub">${it.s}</span>`;
+    b.onclick=()=>useItem(it.k);
+    el.appendChild(b);
+  }
+}
+function renderChapter(){
+  const t=$("chapterTitle"), s=$("chapterSub");
+
+  if(S.loc==="prologue"){
+    t.textContent="Prologue — The Moonlit Call";
+    s.textContent="A scroll chooses Princess Nuriya. Your journey begins under the moon.";
+  }
+  if(S.loc==="town"){
+    t.textContent="Town — Lanterns & Promises";
+    s.textContent="Prepare, pick a route, and gather courage.";
+  }
+  if(S.loc==="forest"){
+    t.textContent="Forest — Whispering Pines";
+    s.textContent="Small quests, flowers, and strangers on the road.";
+  }
+  if(S.loc==="ruins"){
+    t.textContent="Ruins — Stones That Remember";
+    s.textContent="A place where stories echo… including two silent maids.";
+  }
+  if(S.loc==="dungeon"){
+    t.textContent="Dungeon — Candle Test";
+    s.textContent="Skeletons guard the passage. Win to unlock the dragon.";
+  }
+  if(S.loc==="dragon"){
+    t.textContent="Dragon — Final Gate";
+    s.textContent="A fair fight if you prepared: mercs + potion + blade.";
+  }
+  if(S.loc==="epilogue"){
+    t.textContent="Epilogue — The Last Page";
+    s.textContent="The journey ends… and a question begins.";
+  }
+}
+function renderActions(){
+  const el=$("actions");
+  el.innerHTML="";
+
+  const add=(label, fn, cls="", dis=false)=>{
+    const b=document.createElement("button");
+    b.className="btn"+(cls?(" "+cls):"");
+    b.textContent=label;
+    b.disabled=!!dis;
+    b.onclick=fn;
+    el.appendChild(b);
+  };
+
+  if(S.loc==="prologue"){
+    add("Start Adventure ✨", startAdventure, "primary");
+    add("Talk to the Moon Scroll 📜", ()=>openDlg(dlgScroll()));
+  }
+
+  if(S.loc==="town"){
+    add("Open Shop 🛒", ()=>openShop(), "primary");
+    add("Hire Mercenary (5🪙) 🛡", ()=>hireMerc(), "", S.coins<5);
+    add("Choose Route: Forest 🌲", ()=>chooseRoute("forest"), "primary");
+    add("Choose Route: Ruins 🏛️", ()=>chooseRoute("ruins"), "primary");
+    add("Go to Route ➜", ()=>{ if(!S.flags.route){ pushLog("Choose a route first.","bad"); return; } go(S.flags.route); }, "primary");
+    add("Talk to Traveler", ()=>openDlg(dlgTravelerTown()));
+  }
+
+  if(S.loc==="forest" || S.loc==="ruins"){
+    add("Explore", explore, "primary");
+    add("Pick Flowers 🌸", pickFlowers, "", S.inv.flowers>=3);
+    add("Talk to Stranger", ()=>openDlg(dlgRoadStranger()));
+    if(S.loc==="ruins"){
+      add("Easter egg: Two Maids 🕯️", ()=>openDlg(dlgMaids()), "", S.flags.metMaids && S.flags.maidsHelped);
+    }
+    add("Finish Route ✅", finishRoute, "primary", S.flags.route!==S.loc);
+    add("Return to Town", ()=>go("town"));
+  }
+
+  if(S.loc==="dungeon"){
+    add("Fight Skeletons 💀", ()=>startBattle(makeEnemy("skeleton")), "primary");
+    add("Search Runes ᚠ", findRunes);
+    add("Send Mercenary for Food 🍖", sendForFood, "", S.party<=0);
+    add("Go to Dragon Gate 🐉", ()=>go("dragon"), "primary", !S.flags.skeletonDone);
+    add("Return to Town", ()=>go("town"));
+  }
+
+  if(S.loc==="dragon"){
+    add("Final Fight 🐉", ()=>startBattle(makeEnemy("dragon")), "primary");
+    add("Prepare (tips)", ()=>openDlg(dlgPrep()));
+    add("Back to Dungeon", ()=>go("dungeon"));
+  }
+
+  if(S.loc==="epilogue"){
+    add("Open Valentine 💗", openValentine, "primary");
+    add("Restart", resetAll, "danger");
+  }
+}
+function renderAll(){
+  normalize();
+  setBg();
+  renderMap();
+  renderChapter();
+  renderStatus();
+  renderInv();
+  renderLog();
+  renderDiary();
+  renderActions();
+}
+
+/* =========================
+   UNLOCKS / NAV
+========================= */
+function isUnlocked(id){
+  if(id==="prologue") return true;
+  if(id==="town") return S.flags.started;
+  if(id==="forest"||id==="ruins") return S.flags.started;
+  if(id==="dungeon") return S.flags.routeDone;
+  if(id==="dragon") return S.flags.skeletonDone;
+  if(id==="epilogue") return S.flags.dragonDone;
+  return false;
+}
+function go(id){
+  if(!isUnlocked(id)){ pushLog("Locked.","bad"); return; }
+  S.loc=id;
+  save(true);
+  renderAll();
+}
+
+/* =========================
+   ITEMS
+========================= */
+function useItem(k){
+  if(k==="blade"){
+    S.equipped = (S.equipped==="blade") ? null : "blade";
+    pushLog(S.equipped==="blade" ? "Blade equipped (+1 damage)." : "Blade unequipped.");
+    save(true); renderAll();
+    return;
+  }
+  if(k==="potion"){
+    if(S.inv.potion<=0) return;
+    if(S.hp>=S.hpMax){ pushLog("HP already full.","bad"); return; }
+    S.inv.potion--;
+    S.hp = clamp(S.hp+3, 0, S.hpMax);
+    pushLog("Potion used. +3 HP.","good");
+    sfx(audio.magic, .45);
+    save(true); renderAll();
+    return;
+  }
+  if(k==="stew"){
+    if(!S.inv.stew) return;
+    if(S.hp>=S.hpMax){ pushLog("HP already full.","bad"); return; }
+    S.inv.stew=false;
+    S.hp = clamp(S.hp+2, 0, S.hpMax);
+    pushLog("Stew eaten. +2 HP.","good");
+    save(true); renderAll();
+    return;
+  }
+  if(k==="spellbook"){
+    openDlg(dlgLearnMagic());
+    return;
+  }
+  if(k==="locket"){
+    openDlg({
+      title:"🩶 Locket",
+      text:"A small locket. It feels like a promise that pain can turn into freedom.\n\n(Just a story token.)",
+      choices:[{label:"Close"}]
+    });
+    return;
+  }
+  pushLog("Nothing happens.");
+}
+
+/* =========================
+   STORY / QUEST
+========================= */
+function startAdventure(){
+  if(S.flags.started){ pushLog("Already started."); return; }
+  S.flags.started=true;
+
+  // guaranteed blade + HP
+  S.inv.blade=true;
+  S.equipped="blade";
+  S.hpMax = 6;
+  S.hp = S.hpMax;
+
+  pushLog("🗡️ You received a Blade (guaranteed).","good");
+  pushDiary("A quiet guard pressed a blade into Nuriya’s hands: “You’ll need this.”");
+  pushLog("You feel the moon watching your steps…","");
+
+  save(true);
+  go("town");
+}
+function chooseRoute(r){
+  S.flags.route=r;
+  pushLog(`Route chosen: ${r.toUpperCase()}.`,"good");
+  pushDiary(`Nuriya chose the ${r} route.`);
+  save(true); renderAll();
+}
+function explore(){
+  // small fair rewards; no infinite coin abuse
+  const pool = ["coins","rep","letter","smallHeal","maidsHint"];
+  const e = pick(pool);
+
+  if(e==="coins"){
+    const c = 3 + (S.inv.map?2:0);
+    S.coins += c;
+    pushLog(`You find a pouch. +${c} coins.`,"good");
+  }else if(e==="rep"){
+    S.rep += 1;
+    pushLog("You help a traveler. +1 reputation.","good");
+    pushDiary("Kindness returned as quiet respect.");
+  }else if(e==="letter"){
+    openDlg(dlgLoveLetter());
+    return;
+  }else if(e==="smallHeal"){
+    if(S.hp<S.hpMax){
+      S.hp = clamp(S.hp+1, 0, S.hpMax);
+      pushLog("You breathe slowly. +1 HP.","good");
+    }else{
+      pushLog("The night is calm. You keep moving.");
+    }
+  }else{
+    if(S.loc==="ruins" && !S.flags.metMaids){
+      pushLog("You notice two pale lanterns far inside the ruins…","bad");
+    }else{
+      pushLog("The road is quiet… too quiet.");
+    }
+  }
+  save(true); renderAll();
+}
+
+/* FIX: flowers always work + limit 3 (no infinite farm) */
+function pickFlowers(){
+  if(S.inv.flowers>=3){
+    pushLog("No more flowers here.","bad");
+    return;
+  }
+  S.inv.flowers++;
+  S.coins += 1; // tiny reward only
+  pushLog(`You pick a moon-flower. (+1 coin) [${S.inv.flowers}/3]`,"good");
+  save(true); renderAll();
+}
+
+function finishRoute(){
+  if(S.flags.route!==S.loc){
+    pushLog("Finish your chosen route first.","bad");
+    return;
+  }
+  S.flags.routeDone=true;
+  S.coins += 10;
+  pushLog("Route completed! +10 coins.","good");
+  pushDiary("The road now points to the dungeon.");
+  save(true);
+  go("dungeon");
+}
+
+/* =========================
+   SHOP
+========================= */
+const SHOP_ITEMS = [
+  {k:"candle", name:"🕯️ Candle", price:10, desc:"Required to enter dungeon fights safely."},
+  {k:"potion", name:"🧪 Potion", price:7, desc:"+3 HP. Use in battle or inventory."},
+  {k:"stew", name:"🍲 Stew", price:5, desc:"+2 HP. One-time food."},
+  {k:"merc", name:"🛡 Hire Mercenary", price:5, desc:"Increases block chance in battles."},
+  {k:"map", name:"🗺️ Map", price:6, desc:"More coins when exploring."},
+  {k:"spellbook", name:"📖 Spellbook", price:14, desc:"Learn rune magic."},
+];
+function openShop(){
+  $("shopInfo").textContent = `Coins: ${S.coins} 🪙`;
+  const g=$("shopGrid");
+  g.innerHTML="";
+  for(const it of SHOP_ITEMS){
+    const row=document.createElement("div");
+    row.className="shopItem";
+    row.innerHTML = `
+      <div>
+        <b>${it.name}</b>
+        <small>${it.desc}</small>
+      </div>
+      <div style="text-align:right; min-width:120px;">
+        <div class="price">${it.price} 🪙</div>
+        <button class="btn primary" data-buy="${it.k}">Buy</button>
+      </div>
+    `;
+    g.appendChild(row);
+  }
+  $("shopModal").classList.remove("hidden");
+}
+function closeShop(){ $("shopModal").classList.add("hidden"); }
+function buy(k){
+  const it=SHOP_ITEMS.find(x=>x.k===k);
+  if(!it) return;
+  if(S.coins<it.price){ pushLog("Not enough coins.","bad"); return; }
+  S.coins -= it.price;
+
+  if(k==="candle"){ S.inv.candle=true; pushLog("Bought Candle.","good"); }
+  if(k==="potion"){ S.inv.potion++; pushLog("Bought Potion.","good"); }
+  if(k==="stew"){ S.inv.stew=true; pushLog("Bought Stew.","good"); }
+  if(k==="map"){ S.inv.map=true; pushLog("Bought Map.","good"); }
+  if(k==="spellbook"){ S.inv.spellbook=true; pushLog("Bought Spellbook.","good"); }
+  if(k==="merc"){ hireMerc(true); return; }
+
+  save(true); renderAll();
+}
+function hireMerc(alreadyPaid=false){
+  const cost=5;
+  if(!alreadyPaid){
+    if(S.coins<cost){ pushLog("Not enough coins.","bad"); return; }
+    S.coins -= cost;
+  }
+  S.party++;
+  pushLog(`🛡 Mercenary hired. Party: ${S.party}.`,"good");
+  pushDiary("A mercenary swore an oath to protect Nuriya.");
+  save(true); renderAll();
+}
+
+/* =========================
+   DIALOGUE (typing)
+========================= */
+let typeTimer=null;
+function openDlg(node){
+  $("dlgTitle").textContent=node.title||"Dialogue";
+  $("dlgText").textContent="";
+  $("dlgChoices").innerHTML="";
+  $("dlgModal").classList.remove("hidden");
+  runDlg(node);
+}
+function closeDlg(){
+  $("dlgModal").classList.add("hidden");
+  if(typeTimer) clearInterval(typeTimer);
+  typeTimer=null;
+}
+function typeText(text, done){
+  if(typeTimer) clearInterval(typeTimer);
+  const el=$("dlgText");
+  el.textContent="";
+  let i=0;
+  typeTimer=setInterval(()=>{
+    i++;
+    el.textContent=text.slice(0,i);
+    if(i>=text.length){
+      clearInterval(typeTimer);
+      typeTimer=null;
+      done && done();
+    }
+  }, 14);
+}
+function runDlg(node){
+  typeText(node.text||"", ()=>{
+    const c=$("dlgChoices");
+    c.innerHTML="";
+    (node.choices||[{label:"Close"}]).forEach(ch=>{
+      const b=document.createElement("button");
+      b.className="btn"+(ch.primary?" primary":"");
+      b.textContent=ch.label;
+      b.onclick=()=>{
+        ch.effect && ch.effect();
+        if(ch.next){
+          const nxt = (typeof ch.next==="function") ? ch.next() : ch.next;
+          runDlg(nxt);
+        }else{
+          closeDlg();
+          renderAll();
+        }
+      };
+      c.appendChild(b);
+    });
+  });
+}
+
+/* DIALOG NODES */
+function dlgScroll(){
+  return {
+    title:"📜 The Moon Scroll",
+    text:
+`“Princess Nuriya…”
+the scroll whispers,
+“this quest is real,
+because love is real.”
+
+Your first step is simple:
+start… and keep going.`,
+    choices:[
+      {label:"I’m ready.", primary:true, effect:()=>{ S.rep+=1; save(true); pushLog("+1 reputation.","good"); }},
+      {label:"Close"}
+    ]
+  };
+}
+function dlgTravelerTown(){
+  return {
+    title:"🧍 Traveler",
+    text:
+`“If you fear the dungeon, buy a candle.
+If you fear the dragon, hire mercenaries.
+If you fear yourself… remember:
+you are not alone.”`,
+    choices:[
+      {label:"Ask about the dungeon", primary:true, next:{
+        title:"🧍 Traveler",
+        text:"“Skeletons guard the way. Beat them once, and the dragon gate opens.”",
+        choices:[{label:"Got it.", primary:true}]
+      }},
+      {label:"Close"}
+    ]
+  };
+}
+function dlgRoadStranger(){
+  return {
+    title:"🕯️ Road Stranger",
+    text:
+`A hooded person speaks softly.
+
+“Sometimes we get lost…
+and the world keeps moving without us.
+
+So… don’t stop.”`,
+    choices:[
+      {label:"+1 reputation", primary:true, effect:()=>{ S.rep+=1; pushDiary("A stranger’s sad honesty strengthened Nuriya."); save(true); }},
+      {label:"Close"}
+    ]
+  };
+}
+function dlgLoveLetter(){
+  return {
+    title:"💌 A Letter",
+    text:
+`A folded letter is pinned to a tree:
+
+“Nuriya…
+even when the road is cold,
+you are my moon.
+
+When you doubt yourself,
+remember: you are loved.”`,
+    choices:[
+      {label:"Keep it (+1 rep)", primary:true, effect:()=>{ S.rep+=1; pushDiary("A letter felt like moonlight in paper form."); save(true); }},
+      {label:"Leave it for someone else (+2 rep)", effect:()=>{ S.rep+=2; pushDiary("Nuriya left the letter to save someone else one day."); save(true); }},
+    ]
+  };
+}
+function dlgLearnMagic(){
+  return {
+    title:"📖 Spellbook",
+    text:
+`The book opens by itself.
+
+You may learn rune magic…
+or walk without magic.`,
+    choices:[
+      {label:"Learn magic", primary:true, effect:()=>{
+        S.magicLearned=true;
+        S.inv.rune += 2;
+        pushLog("✨ Rune magic learned. +2 runes.","good");
+        pushDiary("Nuriya learned rune magic. The night answered.");
+        sfx(audio.magic,.45);
+        save(true);
+      }},
+      {label:"No magic path", effect:()=>{
+        S.magicLearned=false;
+        pushDiary("Nuriya chose steel and courage.");
+        save(true);
+      }},
+      {label:"Close"}
+    ]
+  };
+}
+function dlgPrep(){
+  return {
+    title:"🛡️ Prep Tips",
+    text:
+`Fair win plan:
+• Equip Blade (+1 dmg)
+• Hire 1–2 mercenaries (block chance)
+• Keep 1 potion for emergency
+• Beat skeletons → dragon gate opens`,
+    choices:[{label:"Ready.", primary:true}]
+  };
+}
+
+/* Easter egg: two maids (sad vibe, safe, no explicit) */
+function dlgMaids(){
+  S.flags.metMaids = true;
+  return {
+    title:"🕯️ Two Maids (Easter egg)",
+    text:
+`Inside the ruins you find two young women in old uniforms.
+They speak politely… but their eyes look tired.
+
+They tell you the same routine repeats every night:
+clean, serve, smile —
+and somehow forget who they were.
+
+They don’t ask for much.
+Just one small proof that the world can change.`,
+    choices:[
+      {label:"Give them flowers (2) 🌸", primary:true, effect:()=>{
+        if(S.inv.flowers < 2){
+          pushLog("You need 2 flowers first.","bad");
+          return;
+        }
+        if(S.flags.maidsHelped){
+          pushLog("You already helped them.","bad");
+          return;
+        }
+        S.inv.flowers -= 2;
+        S.flags.maidsHelped = true;
+        S.inv.locket = true;
+        S.rep += 2;
+        S.coins += 6;
+        pushLog("They smile for real. +6 coins, +2 rep. You received a Locket.","good");
+        pushDiary("Two maids found a tiny piece of freedom — a new memory.");
+        save(true);
+      }},
+      {label:"Listen quietly (+1 rep)", effect:()=>{
+        S.rep += 1;
+        pushDiary("Nuriya listened without judging. Sometimes that’s enough.");
+        save(true);
+      }},
+      {label:"Leave"}
+    ]
+  };
+}
+
+/* =========================
+   DUNGEON HELPERS
+========================= */
+function findRunes(){
+  if(!S.magicLearned){
+    pushLog("You don’t understand runes yet. Learn magic (spellbook).","bad");
+    return;
+  }
+  const ok = Math.random()<0.7;
+  if(ok){
+    const got = 1 + (Math.random()<0.25?1:0);
+    S.inv.rune += got;
+    pushLog(`ᚠ You found ${got} rune(s).`,"good");
+    sfx(audio.magic,.35);
+  }else{
+    pushLog("Only cold stone…","bad");
+  }
+  save(true); renderAll();
+}
+function sendForFood(){
+  if(S.party<=0){ pushLog("No mercenaries to send.","bad"); return; }
+  const chance = clamp(0.55 + S.rep*0.05 + S.party*0.06, 0.55, 0.90);
+  if(Math.random()<chance){
+    if(Math.random()<0.6){
+      S.inv.stew=true;
+      pushLog("A merc returns with Stew (+2 HP item).","good");
+    }else{
+      S.inv.potion++;
+      pushLog("A merc returns with a Potion (+3 HP).","good");
+    }
+    sfx(audio.victory,.25);
+  }else{
+    pushLog("They return empty-handed…","bad");
+  }
+  save(true); renderAll();
+}
+
+/* =========================
+   BATTLE ENGINE (FIXED)
+   - Never closes after 1 hit
+   - HP always shown
+========================= */
+function makeEnemy(type){
+  if(type==="skeleton"){
+    return { type, name:"Skeletons", maxHp: 10, hp: 10, atk: 1, rewardCoins: 10, rewardRep: 1 };
+  }
+  return { type, name:"Dragon", maxHp: 18, hp: 18, atk: 2, rewardCoins: 22, rewardRep: 3 };
+}
+
+let battle = { active:false, enemy:null };
+
+function openBattle(){
+  $("battleModal").classList.remove("hidden");
+}
+function closeBattle(){
+  $("battleModal").classList.add("hidden");
+  battle.active=false;
+  battle.enemy=null;
+}
+
+function setBattleText(t){ $("battleText").textContent=t; }
+
+function renderBattle(){
+  const e=battle.enemy;
+  $("battleTitle").textContent = `⚔️ Battle — ${e.name}`;
+  $("pHp").textContent=S.hp;
+  $("pMaxHp").textContent=S.hpMax;
+  $("eHp").textContent=e.hp;
+  $("eMaxHp").textContent=e.maxHp;
+
+  $("pHpBar").style.width = (S.hp/S.hpMax*100)+"%";
+  $("eHpBar").style.width = (e.hp/e.maxHp*100)+"%";
+
+  // button states
+  $("btnHeal").disabled = (S.inv.potion<=0 && !S.inv.stew);
+  $("btnSpell").disabled = (!S.magicLearned || S.inv.rune<=0);
+}
+
+function damagePlayer(dmg){
+  S.hp = Math.max(0, S.hp - dmg);
+}
+
+function mercBlocks(){
+  if(S.party<=0) return false;
+  // strong, visible block chance
+  const chance = clamp(0.30 + S.party*0.20, 0.30, 0.80);
+  return Math.random() < chance;
+}
+function playerDamage(){
+  let dmg = 2;
+  if(S.equipped==="blade") dmg += 1;
+  if(S.party>=2) dmg += 1;
+  return dmg;
+}
+function spellDamage(){
+  return 4 + (Math.random()<0.35?1:0);
+}
+
+function enemyTurn(){
+  const e=battle.enemy;
+  if(!battle.active) return;
+
+  if(mercBlocks()){
+    pushLog("🛡 Mercenaries block the hit!","good");
+    setBattleText("🛡 Mercenaries block the hit!");
+    renderBattle();
+    return;
+  }
+
+  let dmg=e.atk;
+  // small chance merc reduces dmg
+  if(S.party>0 && Math.random()<0.25){
+    dmg = Math.max(1, dmg-1);
+    pushLog("🛡 Mercenary reduces damage by 1!","good");
+  }
+
+  damagePlayer(dmg);
+  setBattleText(`💥 ${e.name} hits you for ${dmg}.`);
+  renderBattle();
+
+  if(S.hp<=0){
+    onDeath();
+  }
+}
+
+function onWin(){
+  const e=battle.enemy;
+  S.coins += e.rewardCoins;
+  S.rep += e.rewardRep;
+  pushLog(`Victory! +${e.rewardCoins} coins, +${e.rewardRep} rep.`,"good");
+  pushDiary(`Nuriya defeated ${e.name}.`);
+
+  if(e.type==="skeleton"){
+    S.flags.skeletonDone=true;
+    pushDiary("The dungeon grows silent. The dragon gate opens.");
+  }
+  if(e.type==="dragon"){
+    S.flags.dragonDone=true;
+    pushDiary("The dragon fell… and the story turned into a question.");
+    $("fade").classList.add("on");
+    setTimeout(()=>{
+      $("fade").classList.remove("on");
+      closeBattle();
+      go("epilogue");
+      renderAll();
+    }, 900);
+    save(true);
+    return;
+  }
+
+  closeBattle();
+  save(true);
+  renderAll();
+}
+
+function onDeath(){
+  // coins stay; some items reset; blade stays guaranteed
+  pushLog("You fall… and wake up in Town.","bad");
+  pushDiary("For a moment, the world went quiet… then the lanterns returned.");
+
+  S.hp = S.hpMax;
+  // lose consumables & party only
+  S.inv.potion=0;
+  S.inv.stew=false;
+  S.party=0;
+  // keep progress flags, but you must prepare again
+  closeBattle();
+  save(true);
+  go("town");
+  renderAll();
+}
+
+function startBattle(enemy){
+  // dungeon requires candle (makes sense + prevents stuck)
+  if(S.loc==="dungeon" && !S.inv.candle){
+    pushLog("You need a Candle to face the dungeon safely.","bad");
+    openDlg({
+      title:"🕯️ Need a Candle",
+      text:"Buy a Candle in Town. Then come back to fight the skeletons.",
+      choices:[{label:"Okay", primary:true}]
+    });
+    return;
+  }
+
+  battle.active=true;
+  battle.enemy=enemy;
+  openBattle();
+  setBattleText(`A ${enemy.name} appears!`);
+  renderBattle();
+}
+
+/* =========================
+   MODAL FIXES (IMPORTANT BUG FIX)
+   - clicking buttons must NOT close modals
+========================= */
+function modalSafety(){
+  // Shop
+  $("shopModal").addEventListener("click", (e)=>{ if(e.target===$("shopModal")) closeShop(); });
+  $("shopBox").addEventListener("click", (e)=>e.stopPropagation());
+  $("shopClose").onclick=closeShop;
+
+  // Dialogue
+  $("dlgModal").addEventListener("click", (e)=>{ if(e.target===$("dlgModal")) closeDlg(); });
+  $("dlgBox").addEventListener("click", (e)=>e.stopPropagation());
+  $("dlgClose").onclick=closeDlg;
+
+  // Battle (FIX: no closing after 1 hit)
+  $("battleModal").addEventListener("click", (e)=>{ if(e.target===$("battleModal")) closeBattle(); });
+  $("battleBox").addEventListener("click", (e)=>e.stopPropagation());
+  $("battleClose").onclick=()=>closeBattle();
+
+  // Battle buttons
+  $("btnAttack").onclick=()=>{
+    if(!battle.active) return;
+    const e=battle.enemy;
+    const dmg = playerDamage();
+    e.hp = Math.max(0, e.hp - dmg);
+    sfx(audio.sword,.40);
+    setBattleText(`You strike for ${dmg}.`);
+    renderBattle();
+    if(e.hp<=0){ onWin(); return; }
+    setTimeout(enemyTurn, 450);
+  };
+
+  $("btnSpell").onclick=()=>{
+    if(!battle.active) return;
+    if(!S.magicLearned || S.inv.rune<=0){ setBattleText("No runes."); return; }
+    const e=battle.enemy;
+    S.inv.rune--;
+    const dmg=spellDamage();
+    e.hp = Math.max(0, e.hp - dmg);
+    sfx(audio.magic,.50);
+    setBattleText(`✨ Rune spell deals ${dmg}.`);
+    renderBattle();
+    if(e.hp<=0){ onWin(); return; }
+    setTimeout(enemyTurn, 450);
+  };
+
+  $("btnHeal").onclick=()=>{
+    if(!battle.active) return;
+    if(S.hp>=S.hpMax){ setBattleText("HP already full."); return; }
+    if(S.inv.potion>0){
+      S.inv.potion--;
+      S.hp = clamp(S.hp+3,0,S.hpMax);
+      sfx(audio.magic,.35);
+      setBattleText("Potion used. +3 HP.");
+      renderBattle();
+      setTimeout(enemyTurn, 450);
+      return;
+    }
+    if(S.inv.stew){
+      S.inv.stew=false;
+      S.hp = clamp(S.hp+2,0,S.hpMax);
+      setBattleText("Stew eaten. +2 HP.");
+      renderBattle();
+      setTimeout(enemyTurn, 450);
+      return;
+    }
+    setBattleText("No healing items.");
+  };
+
+  $("btnRun").onclick=()=>{
+    if(!battle.active) return;
+    setBattleText("You retreat.");
+    setTimeout(()=>{ closeBattle(); save(true); renderAll(); }, 200);
+  };
+}
+modalSafety();
+
+/* =========================
+   TOP BUTTONS
+========================= */
+$("btnFog").onclick=()=>{
+  fogOn=!fogOn;
+  $("fog").style.opacity = fogOn ? ".55" : "0";
+  $("btnFog").innerHTML = fogOn ? '🌫 Fog <strong>ON</strong>' : '🌫 Fog <strong>OFF</strong>';
+  save(true);
+};
+$("btnMusic").onclick=()=>{
+  musicOn=!musicOn;
+  if(musicOn){
+    stop(audio.love);
+    tryPlay(audio.music,.25);
+    $("btnMusic").innerHTML='🎵 Music <strong>ON</strong>';
+  }else{
+    stop(audio.music);
+    $("btnMusic").innerHTML='🎵 Music <strong>OFF</strong>';
+  }
+  save(true);
+};
+$("btnShop").onclick=openShop;
+$("btnSave").onclick=()=>save();
+$("btnReset").onclick=resetAll;
+
+/* Shop buy handler */
+$("shopGrid").addEventListener("click",(e)=>{
+  const btn=e.target.closest("[data-buy]");
+  if(!btn) return;
+  buy(btn.getAttribute("data-buy"));
+  // refresh shop view
+  openShop();
+});
+
+/* =========================
+   VALENTINE
+========================= */
+let noDodges=0;
+function openValentine(){
+  $("gameView").style.display="none";
+  $("valView").style.display="grid";
+  // switch music
+  stop(audio.music);
+  tryPlay(audio.love,.32);
+}
+$("valYes").onclick=()=>{
+  $("valResult").classList.remove("hidden");
+  $("valNote").textContent="💗";
+  sfx(audio.victory,.35);
+};
+function dodgeNo(){
+  noDodges++;
+  const box=$("valBtns").getBoundingClientRect();
+  const x=(Math.random()*0.5-0.25)*box.width;
+  const y=(Math.random()*0.3-0.15)*box.height;
+  $("valNo").style.transform=`translate(${x}px, ${y}px) rotate(${(Math.random()*16-8)}deg)`;
+  $("valNote").textContent = (noDodges<3) ? "No is shy… 😼" : "Okay okay… maybe YES? 😭";
+}
+$("valNo").addEventListener("mouseenter", dodgeNo);
+$("valNo").addEventListener("touchstart", (e)=>{ e.preventDefault(); dodgeNo(); }, {passive:false});
+$("btnBackToGame").onclick=()=>{
+  $("valView").style.display="none";
+  $("gameView").style.display="grid";
+  stop(audio.love);
+  if(musicOn) tryPlay(audio.music,.25);
+};
+
+/* =========================
+   BOOT
+========================= */
+function boot(first=false){
+  if(S.log.length===0){
+    pushLog("Welcome, Princess Nuriya. The moon is watching.","");
+    pushLog("Tip: buy Candle → beat skeletons → unlock dragon.","good");
+    pushDiary("A quiet night. A glowing scroll. A quest begins.");
+  }
+  renderAll();
+  setBg();
+}
+boot();
+
+/* =========================
+   NAV HELP: auto-open town if invalid
+========================= */
+if(!isUnlocked(S.loc)) { S.loc="prologue"; save(true); renderAll(); }
+</script>
+</body>
+</html>
